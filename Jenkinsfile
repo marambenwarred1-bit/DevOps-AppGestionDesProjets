@@ -42,7 +42,6 @@ pipeline {
                 )]) {
                     sh 'echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin'
                     sh "docker push ${FULL_IMAGE}"
-                    sh 'docker logout'
                 }
             }
         }
@@ -89,6 +88,12 @@ pipeline {
                 sh 'docker ps'
                 sh 'docker logs backend-app'
             }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker logout || true'
         }
     }
 }

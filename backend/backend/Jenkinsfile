@@ -11,13 +11,13 @@ node {
         }
 
         stage('Build & Test Maven') {
-            dir('backend') {
+            dir('backend/backend') {
                 sh 'mvn clean test -Dtest=!BackendApplicationTests -Dsurefire.failIfNoSpecifiedTests=false'
             }
         }
 
         stage('SonarQube Analysis') {
-            dir('backend') {
+            dir('backend/backend') {
                 withSonarQubeEnv('SonarQube') {
                     sh '''
                         mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
@@ -30,7 +30,7 @@ node {
         }
 
         stage('Docker Build') {
-            dir('backend') {
+            dir('backend/backend') {
                 sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ."
                 sh "docker tag ${IMAGE_NAME}:${IMAGE_TAG} ${FULL_IMAGE}"
             }

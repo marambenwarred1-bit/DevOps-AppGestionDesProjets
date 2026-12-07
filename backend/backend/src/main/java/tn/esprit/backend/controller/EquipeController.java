@@ -2,27 +2,33 @@ package tn.esprit.backend.controller;
 
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import tn.esprit.backend.dto.EntrepriseResponse;
+import tn.esprit.backend.dto.EntityReferenceRequest;
+import tn.esprit.backend.dto.EquipeRequest;
+import tn.esprit.backend.dto.EquipeResponse;
+import tn.esprit.backend.entity.Entreprise;
 import tn.esprit.backend.entity.Equipe;
 import tn.esprit.backend.service.IEquipeService;
 
 import java.util.List;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/equipe")
 @AllArgsConstructor
-@CrossOrigin("*")
+@CrossOrigin(origins = "http://localhost:4200")
 public class EquipeController {
 
     IEquipeService equipeService;
 
     @PostMapping("/add")
-    public Equipe addEquipe(@RequestBody Equipe equipe) {
-        return equipeService.addEquipe(equipe);
+    public EquipeResponse addEquipe(@RequestBody EquipeRequest request) {
+        return toResponse(equipeService.addEquipe(toEntity(request)));
     }
 
     @PutMapping("/update")
-    public Equipe updateEquipe(@RequestBody Equipe equipe) {
-        return equipeService.updateEquipe(equipe);
+    public EquipeResponse updateEquipe(@RequestBody EquipeRequest request) {
+        return toResponse(equipeService.updateEquipe(toEntity(request)));
     }
 
     @DeleteMapping("/delete/{id}")
@@ -31,27 +37,56 @@ public class EquipeController {
     }
 
     @GetMapping("/get/{id}")
-    public Equipe getEquipeById(@PathVariable Long id) {
-        return equipeService.getEquipeById(id);
+    public EquipeResponse getEquipeById(@PathVariable Long id) {
+        return toResponse(equipeService.getEquipeById(id));
     }
 
     @GetMapping("/all")
-    public List<Equipe> getAllEquipes() {
-        return equipeService.getAllEquipes();
+    public List<EquipeResponse> getAllEquipes() {
+        return equipeService.getAllEquipes().stream()
+                .map(EquipeController::toResponse)
+                .toList();
     }
 
     @GetMapping("/by-entreprise/{entrepriseId}")
-    public List<Equipe> getEquipesByEntreprise(@PathVariable Long entrepriseId) {
-        return equipeService.getEquipesByEntreprise(entrepriseId);
+    public List<EquipeResponse> getEquipesByEntreprise(@PathVariable Long entrepriseId) {
+        return equipeService.getEquipesByEntreprise(entrepriseId).stream()
+                .map(EquipeController::toResponse)
+                .toList();
     }
 
     @PutMapping("/assign-entreprise/{equipeId}/{entrepriseId}")
-    public Equipe assignEquipeToEntreprise(@PathVariable Long equipeId, @PathVariable Long entrepriseId) {
-        return equipeService.assignEquipeToEntreprise(equipeId, entrepriseId);
+    public EquipeResponse assignEquipeToEntreprise(@PathVariable Long equipeId, @PathVariable Long entrepriseId) {
+        return toResponse(equipeService.assignEquipeToEntreprise(equipeId, entrepriseId));
     }
 
     @PutMapping("/assign-projet/{equipeId}/{projetId}")
-    public Equipe assignEquipeToProjet(@PathVariable Long equipeId, @PathVariable Long projetId) {
-        return equipeService.assignEquipeToProjet(equipeId, projetId);
+    public EquipeResponse assignEquipeToProjet(@PathVariable Long equipeId, @PathVariable Long projetId) {
+        return toResponse(equipeService.assignEquipeToProjet(equipeId, projetId));
+    }
+
+    private static Equipe toEntity(EquipeRequest request) {
+        EntityReferenceRequest entrepriseRequest = request.entreprise();
+        Entreprise entreprise = entrepriseRequest == null
+                ? null
+                : Entreprise.builder().id(entrepriseRequest.id()).build();
+        return Equipe.builder()
+                .id(request.id())
+                .nom(request.nom())
+                .specialite(request.specialite())
+                .entreprise(entreprise)
+                .build();
+    }
+
+    private static EquipeResponse toResponse(Equipe equipe) {
+        if (Objects.isNull(equipe)) {
+            return null;
+        }
+        Entreprise entreprise = equipe.getEntreprise();
+        EntrepriseResponse entrepriseResponse = entreprise == null
+                ? null
+                : new EntrepriseResponse(entreprise.getId(), entreprise.getNom(), entreprise.getAdresse());
+        return new EquipeResponse(
+                equipe.getId(), equipe.getNom(), equipe.getSpecialite(), entrepriseResponse);
     }
 }

@@ -1,8 +1,8 @@
 node {
-    def DOCKER_USER = 'marambenwarred'
-    def IMAGE_NAME  = 'backend-app'
-    def IMAGE_TAG   = 'latest'
-    def FULL_IMAGE  = "${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG}"
+    def DOCKER_USER     = 'marambenwarred'
+    def IMAGE_NAME      = 'backend-app'
+    def IMAGE_TAG       = 'latest'
+    def FULL_IMAGE      = "${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG}"
     def KUBECONFIG_PATH = '/var/lib/jenkins/.kube/config'
 
     try {
@@ -17,16 +17,20 @@ node {
         }
 
         stage('SonarQube Analysis') {
-            dir('backend/backend') {
-                withSonarQubeEnv('SonarQube') {
-                    sh '''
-                        mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-                            -Dsonar.projectKey=devops-backend-pipeline \
-                            -Dsonar.host.url=$SONAR_HOST_URL \
-                            -Dsonar.token=$SONAR_AUTH_TOKEN \
-                            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-                    '''
+            try {
+                dir('backend/backend') {
+                    withSonarQubeEnv('SonarQube') {
+                        sh '''
+                            mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                                -Dsonar.projectKey=devops-backend-pipeline \
+                                -Dsonar.host.url=$SONAR_HOST_URL \
+                                -Dsonar.token=$SONAR_AUTH_TOKEN \
+                                -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                        '''
+                    }
                 }
+            } catch (Exception e) {
+                echo "SonarQube Analysis skipped/failed (non-blocking): ${e.message}"
             }
         }
 

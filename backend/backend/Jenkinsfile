@@ -3,7 +3,7 @@ node {
     def IMAGE_NAME  = 'backend-app'
     def IMAGE_TAG   = 'latest'
     def FULL_IMAGE  = "${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG}"
-    def NETWORK     = 'app-network'
+    def KUBECONFIG_PATH = '/var/lib/jenkins/.kube/config'
 
     try {
         stage('Checkout') {
@@ -48,42 +48,16 @@ node {
             }
         }
 
-        stage('Déploiement MySQL') {
+        stage('Deploy to Minikube') {
             sh """
-                docker network inspect ${NETWORK} >/dev/null 2>&1 || docker network create ${NETWORK}
-                if [ -z "\$(docker ps -q -f name=^/${'mysql'}\$)" ]; then
-                    docker rm -f mysql >/dev/null 2>&1 || true
-                    docker run -d \\
-                        --name mysql \\
-                        --network ${NETWORK} \\
-                        -e MYSQL_ROOT_PASSWORD=root \\
-                        -e MYSQL_DATABASE=test_db \\
-                        -p 3307:3306 \\
-                        mysql:8.0
-                    sleep 20
-                fi
+                export KUBECONFIG=${KUBECONFIG_PATH}
+                kubectl apply -f backend/backend/k8s/backend-app.yaml
+                kubectl rollout restart deployment/backend-app
+                kubectl rollout status deployment/mysql --timeout=120s
+                kubectl rollout status deployment/backend-app --timeout=120s
+                kubectl get pods -o wide
+                kubectl logs -l app=backend-app --tail=30
             """
-        }
-
-        stage('Déploiement backend-app') {
-            sh """
-                docker rm -f backend-app >/dev/null 2>&1 || true
-                docker pull ${FULL_IMAGE}
-                docker run -d \\
-                    --name backend-app \\
-                    --network ${NETWORK} \\
-                    -p 8081:8080 \\
-                    -e SPRING_DATASOURCE_URL="jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false" \\
-                    -e SPRING_DATASOURCE_USERNAME=root \\
-                    -e SPRING_DATASOURCE_PASSWORD=root \\
-                    ${FULL_IMAGE}
-                sleep 15
-            """
-        }
-
-        stage('Vérification avec logs') {
-            sh 'docker ps'
-            sh 'docker logs backend-app'
         }
     } finally {
         sh 'docker logout || true'
